@@ -6,8 +6,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akylas.enforcedoze.ui.EnforceDozeApp
 import com.akylas.enforcedoze.ui.EnforceDozeViewModel
 import com.akylas.enforcedoze.ui.MainTab
@@ -22,7 +22,7 @@ class MainActivity : ComponentActivity() {
         handleShortcutIntent(intent)
 
         setContent {
-            val uiState by viewModel.uiState.collectAsState()
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
             EnforceDozeTheme(
                 darkThemeMode = uiState.settings.darkThemeMode,
                 dynamicColor = uiState.settings.dynamicColor,

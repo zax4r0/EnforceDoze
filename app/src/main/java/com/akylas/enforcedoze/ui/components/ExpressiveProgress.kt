@@ -16,7 +16,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.akylas.enforcedoze.ui.theme.LocalReducedMotion
+import com.akylas.enforcedoze.ui.theme.PolygonShape
 
+/** Indeterminate wavy progress bar that flattens under reduced motion. */
 @Composable
 fun WavyBusyProgress(
     modifier: Modifier = Modifier,
@@ -34,6 +36,7 @@ fun WavyBusyProgress(
     )
 }
 
+/** Morphing loading spinner that degrades to a static cookie polygon under reduced motion. */
 @Composable
 fun ExpressiveLoadingSpinner(
     modifier: Modifier = Modifier,

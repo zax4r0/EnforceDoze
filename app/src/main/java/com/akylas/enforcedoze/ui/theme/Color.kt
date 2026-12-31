@@ -6,6 +6,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
+/** User-selectable dark theme mode persisted in preferences. */
 enum class DarkThemeMode(val prefValue: String, val label: String) {
     SYSTEM("system", "Follow system"),
     LIGHT("light", "Light"),
@@ -95,6 +96,7 @@ internal val FallbackDarkColors: ColorScheme = darkColorScheme(
     surfaceContainerHighest = Color(0xFF32353A),
 )
 
+/** Fixed semantic status colors harmonized per light/dark polarity across wallpaper themes. */
 @Immutable
 data class StatusColors(
     val success: Color,
@@ -109,25 +111,25 @@ data class StatusColors(
 )
 
 internal val LightStatusColors = StatusColors(
-    success = Color(0xFF1E7E3E),
-    successContainer = Color(0xFFC8F5D4),
+    success = Color(0xFF2E6A44),
+    successContainer = Color(0xFFB1F1C1),
     onSuccessContainer = Color(0xFF00210D),
-    warning = Color(0xFF9A6700),
-    warningContainer = Color(0xFFFFE6A8),
-    onWarningContainer = Color(0xFF2B1D00),
-    danger = Color(0xFFC62828),
+    warning = Color(0xFF7D5700),
+    warningContainer = Color(0xFFFFDEA6),
+    onWarningContainer = Color(0xFF261900),
+    danger = Color(0xFFBA1A1A),
     dangerContainer = Color(0xFFFFDAD6),
     onDangerContainer = Color(0xFF410002),
 )
 
 internal val DarkStatusColors = StatusColors(
-    success = Color(0xFF6DD58C),
-    successContainer = Color(0xFF144D2A),
-    onSuccessContainer = Color(0xFFB8F5C8),
-    warning = Color(0xFFF5C147),
-    warningContainer = Color(0xFF593E00),
-    onWarningContainer = Color(0xFFFFE08A),
-    danger = Color(0xFFFF6B6B),
-    dangerContainer = Color(0xFF690005),
+    success = Color(0xFF96D5A6),
+    successContainer = Color(0xFF14522F),
+    onSuccessContainer = Color(0xFFB1F1C1),
+    warning = Color(0xFFF1BF60),
+    warningContainer = Color(0xFF5E4200),
+    onWarningContainer = Color(0xFFFFDEA6),
+    danger = Color(0xFFFFB4AB),
+    dangerContainer = Color(0xFF93000A),
     onDangerContainer = Color(0xFFFFDAD6),
 )

@@ -7,10 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -41,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.akylas.enforcedoze.DozeTunableSpec
 import com.akylas.enforcedoze.DozeTunablesCatalog
@@ -57,8 +56,10 @@ import com.akylas.enforcedoze.ui.components.InlineNoteBanner
 import com.akylas.enforcedoze.ui.components.RiskLevel
 import com.akylas.enforcedoze.ui.components.RiskLevelPill
 import com.akylas.enforcedoze.ui.components.connectedItemShape
+import com.akylas.enforcedoze.ui.theme.AppSpacing
 import com.akylas.enforcedoze.ui.theme.AppTheme
 
+/** Editor for Android Light and Deep Doze `device_config device_idle` constants. */
 @Composable
 fun DozeTunablesScreen(
     uiState: EnforceDozeUiState,
@@ -75,8 +76,7 @@ fun DozeTunablesScreen(
 
     val modifiedCount = remember(uiState.tunablesValues) {
         DozeTunablesCatalog.all.count { spec ->
-            val current = uiState.tunablesValues[spec.key] ?: spec.defaultValue
-            current != spec.defaultValue
+            (uiState.tunablesValues[spec.key] ?: spec.defaultValue) != spec.defaultValue
         }
     }
 
@@ -86,8 +86,13 @@ fun DozeTunablesScreen(
     AdaptiveContentBox(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(
+                start = AppSpacing.ScreenHorizontal,
+                end = AppSpacing.ScreenHorizontal,
+                top = AppSpacing.ScreenTop,
+                bottom = AppSpacing.ScreenBottom,
+            ),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.ItemGap),
         ) {
             item(key = "tunables_hero") {
                 ExpressiveHeroWithFloatingTabs(
@@ -106,13 +111,14 @@ fun DozeTunablesScreen(
                     tabs = listOf("All", "Light", "Deep"),
                     selectedTab = selectedTab,
                     onSelectTab = { selectedTab = it },
+                    modifier = Modifier.padding(bottom = AppSpacing.HeroToContent - AppSpacing.ItemGap),
                 )
             }
 
             if (!uiState.hasPrivilegedAccess) {
                 item(key = "tunables_priv_banner") {
                     InlineNoteBanner(
-                        text = "Porter or Root is not connected. You can still edit values here and copy the generated ADB command to apply them from a computer.",
+                        text = "Porter or Root is not connected. Edit values here and copy the ADB command to apply them.",
                         level = RiskLevel.CAUTION,
                     )
                 }
@@ -142,7 +148,7 @@ fun DozeTunablesScreen(
                 item(key = "cat_light") {
                     ExpressiveSectionHeader(
                         title = "Light Doze Tunables",
-                        subtitle = "Controls quick light-sleep cycles and brief sync maintenance budgets.",
+                        subtitle = "Quick light-sleep cycles and brief sync maintenance budgets.",
                     )
                 }
                 item(key = "group_light") {
@@ -163,7 +169,7 @@ fun DozeTunablesScreen(
                 item(key = "cat_deep") {
                     ExpressiveSectionHeader(
                         title = "Deep Doze Tunables",
-                        subtitle = "Controls stationary sensing, deep sleep intervals, and temporary app wake windows.",
+                        subtitle = "Stationary sensing, deep sleep intervals, and app wake windows.",
                     )
                 }
                 item(key = "group_deep") {
@@ -179,8 +185,6 @@ fun DozeTunablesScreen(
                     }
                 }
             }
-
-            item { Spacer(modifier = Modifier.height(14.dp)) }
         }
     }
 
@@ -206,7 +210,7 @@ fun DozeTunablesScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = "System key: ${activeSpec.key} · Default: ${activeSpec.formatHumanValue(activeSpec.defaultValue)}",
+                        text = "Key: ${activeSpec.key} · Default: ${activeSpec.formatHumanValue(activeSpec.defaultValue)}",
                         style = AppTheme.text.packageId,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -258,47 +262,46 @@ private fun TunableRow(
     val numericDefault = spec.defaultValue.toDoubleOrNull()
     val isAggressive = isModified && numericCurrent != null && numericDefault != null &&
         (numericCurrent <= 0.0 || (numericDefault > 0.0 && numericCurrent < numericDefault * 0.25))
-    val level = when {
-        isAggressive -> RiskLevel.HIGH_RISK
-        isModified -> RiskLevel.CAUTION
-        else -> RiskLevel.SAFE
-    }
-    val label = when {
-        isAggressive -> "AGGRESSIVE"
-        isModified -> "CUSTOM"
-        else -> "DEFAULT"
-    }
+
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = shape,
-        color = if (isModified) {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        },
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(
+                horizontal = AppSpacing.RowPaddingHorizontal,
+                vertical = AppSpacing.RowPaddingVertical,
+            ),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.LabelToValue),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.InlineGap),
             ) {
                 Text(
                     text = spec.humanTitle,
                     style = MaterialTheme.typography.bodyLargeEmphasized,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                RiskLevelPill(level = level, label = label)
+                if (isModified) {
+                    RiskLevelPill(
+                        level = if (isAggressive) RiskLevel.HIGH_RISK else RiskLevel.CAUTION,
+                        label = if (isAggressive) "AGGRESSIVE" else "CUSTOM",
+                    )
+                }
             }
             Text(
                 text = spec.humanDescription,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),

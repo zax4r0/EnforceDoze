@@ -16,56 +16,32 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.toPath
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Matrix
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
 import com.akylas.enforcedoze.ui.theme.AppTheme
 import com.akylas.enforcedoze.ui.theme.LocalReducedMotion
+import com.akylas.enforcedoze.ui.theme.MorphShape
+import com.akylas.enforcedoze.ui.theme.PolygonShape
 
-class MorphShape(
-    private val morph: Morph,
-    private val progress: () -> Float,
-) : Shape {
-    private val path = Path()
-    private val matrix = Matrix()
-
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        path.rewind()
-        morph.toPath(progress().coerceIn(0f, 1f), path)
-        matrix.reset()
-        matrix.scale(size.width, size.height)
-        val scaled = Path()
-        scaled.addPath(path)
-        scaled.transform(matrix)
-        return Outline.Generic(scaled)
-    }
-}
-
-fun PolygonShape(polygon: RoundedPolygon): Shape = MorphShape(Morph(polygon, polygon)) { 0f }
-
+/** Semantic shape state mapping per my-designs/android.md § 5.3. */
 enum class ExpressiveStatus { Idle, Running, Success, Warning, Error }
 
+/** Distinct shape + color + icon indicator for status states. */
 @Composable
 fun StatusShape(
     status: ExpressiveStatus,
@@ -147,6 +123,7 @@ private fun StatusGlyph(
     }
 }
 
+/** Morphing polygon identity badge reserved for hero accents and top-level feature cards. */
 @Composable
 fun ExpressiveIconBadge(
     icon: ImageVector,
@@ -154,7 +131,7 @@ fun ExpressiveIconBadge(
     modifier: Modifier = Modifier,
     activePolygon: RoundedPolygon = MaterialShapes.Cookie9Sided,
     inactivePolygon: RoundedPolygon = MaterialShapes.Square,
-    size: Dp = 44.dp,
+    size: Dp = 40.dp,
     iconSize: Dp = 22.dp,
     activeContainerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     activeContentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,

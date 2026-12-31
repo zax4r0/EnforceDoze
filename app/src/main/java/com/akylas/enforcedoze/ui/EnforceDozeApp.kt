@@ -1,15 +1,9 @@
 package com.akylas.enforcedoze.ui
 
-import android.Manifest
-import android.content.Intent
-import android.net.Uri
-import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -39,43 +33,43 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.akylas.enforcedoze.SettingsBackup
 import com.akylas.enforcedoze.ui.components.ExpressivePillBadge
-import com.akylas.enforcedoze.ui.components.ExpressiveStatus
-import com.akylas.enforcedoze.ui.components.StatusShape
 import com.akylas.enforcedoze.ui.screens.AboutScreen
 import com.akylas.enforcedoze.ui.screens.AppListKind
 import com.akylas.enforcedoze.ui.screens.AppListManagementScreen
-import com.akylas.enforcedoze.ui.screens.DashboardScreen
 import com.akylas.enforcedoze.ui.screens.DebugLogsScreen
 import com.akylas.enforcedoze.ui.screens.DozeStatsScreen
 import com.akylas.enforcedoze.ui.screens.DozeTunablesScreen
-import com.akylas.enforcedoze.ui.screens.SettingsScreen
 import com.akylas.enforcedoze.ui.screens.TaskerBroadcastsScreen
+import com.akylas.enforcedoze.ui.screens.dashboard.DashboardScreen
+import com.akylas.enforcedoze.ui.screens.settings.SettingsScreen
+import com.akylas.enforcedoze.ui.theme.AppSpacing
 import com.akylas.enforcedoze.ui.theme.AppTheme
 import com.akylas.enforcedoze.ui.theme.LocalReducedMotion
 import com.akylas.enforcedoze.ui.theme.expressiveSharedAxisTransition
 
+/** Root adaptive navigation shell hosting top bar, nav bar/rail, and animated screen content. */
 @Composable
 fun EnforceDozeApp(viewModel: EnforceDozeViewModel) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val reducedMotion = LocalReducedMotion.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val useNavRail = LocalConfiguration.current.screenWidthDp >= 720
+    val useNavRail = LocalConfiguration.current.screenWidthDp >= AppSpacing.TwoPaneBreakpoint.value.toInt()
 
-    // Hoisted scroll states preserve position across tab switches and sub-screens
+    // Hoisted scroll states preserve position across tab switches and sub-screens.
     val dashboardListState = rememberLazyListState()
     val settingsListState = rememberLazyListState()
     val statsListState = rememberLazyListState()
@@ -86,13 +80,11 @@ fun EnforceDozeApp(viewModel: EnforceDozeViewModel) {
     ) {
         viewModel.refreshPermissions()
     }
-
     val backupLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(SettingsBackup.MIME_TYPE)
     ) { uri ->
         if (uri != null) viewModel.backupSettings(uri)
     }
-
     val restoreLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -116,61 +108,12 @@ fun EnforceDozeApp(viewModel: EnforceDozeViewModel) {
     }
 
     val requestSystemPermission: (String) -> Unit = { permId ->
-        when (permId) {
-            "android.permission.POST_NOTIFICATIONS" -> {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    runtimePermLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
-                }
-            }
-
-            "android.permission.READ_PHONE_STATE" -> {
-                runtimePermLauncher.launch(arrayOf(Manifest.permission.READ_PHONE_STATE))
-            }
-
-            "BATTERY_WHITELIST" -> {
-                runCatching {
-                    val i = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                        data = Uri.parse("package:${context.packageName}")
-                    }
-                    context.startActivity(i)
-                }.onFailure {
-                    context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-                }
-            }
-
-            "android.permission.WRITE_SETTINGS" -> {
-                val i = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
-                    data = Uri.parse("package:${context.packageName}")
-                }
-                context.startActivity(i)
-            }
-
-            "android.permission.PACKAGE_USAGE_STATS" -> {
-                runCatching {
-                    val i = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                            data = Uri.parse("package:${context.packageName}")
-                        }
-                    }
-                    context.startActivity(i)
-                }.onFailure {
-                    context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-                }
-            }
-
-            "NOTIFICATION_LISTENER" -> {
-                val i = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                    }
-                }
-                context.startActivity(i)
-            }
-
-            else -> {
-                viewModel.grantSingleOptionalPermission(permId)
-            }
-        }
+        dispatchPermissionRequest(
+            context = context,
+            permId = permId,
+            runtimePermLauncher = runtimePermLauncher,
+            onGrantPrivileged = { viewModel.grantSingleOptionalPermission(it) },
+        )
     }
 
     val isSubScreen = uiState.subScreen != SubScreen.NONE
@@ -193,76 +136,47 @@ fun EnforceDozeApp(viewModel: EnforceDozeViewModel) {
                     }
                 },
                 title = {
-                    val title = when (uiState.subScreen) {
-                        SubScreen.NONE -> when (uiState.activeTab) {
-                            MainTab.DASHBOARD -> "EnforceDoze"
-                            MainTab.SETTINGS -> "Settings"
-                            MainTab.STATS -> "Battery"
-                            MainTab.TUNABLES -> "Tunables"
-                        }
-                        SubScreen.WHITELIST_APPS -> "Doze Whitelist"
-                        SubScreen.BLOCK_APPS -> "App Blocklist"
-                        SubScreen.BLOCK_NOTIFICATIONS -> "Notification Blocklist"
-                        SubScreen.DEBUG_LOGS -> "Debug Logs"
-                        SubScreen.TASKER_BROADCASTS -> "Tasker Broadcasts"
-                        SubScreen.ABOUT -> "About EnforceDoze"
-                    }
                     Text(
-                        text = title,
+                        text = resolveAppBarTitle(uiState.activeTab, uiState.subScreen),
                         style = MaterialTheme.typography.titleLargeEmphasized,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 },
                 actions = {
+                    // At most one compact borderless status pill in TopAppBar (android.md § 8.1).
                     if (!isSubScreen) {
                         val isActive = uiState.settings.serviceEnabled
-                        val status = when {
-                            isActive -> ExpressiveStatus.Success
-                            uiState.canRunService -> ExpressiveStatus.Idle
-                            else -> ExpressiveStatus.Warning
-                        }
-                        Row(
-                            modifier = Modifier.padding(end = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            StatusShape(
-                                status = status,
-                                size = 20.dp,
-                                description = if (isActive) "Active" else "Paused",
-                            )
-                            ExpressivePillBadge(
-                                text = when {
-                                    isActive -> "ACTIVE"
-                                    uiState.canRunService -> "PAUSED"
-                                    else -> "SETUP"
-                                },
-                                containerColor = when {
-                                    isActive -> AppTheme.status.successContainer
-                                    uiState.canRunService -> MaterialTheme.colorScheme.surfaceContainerHigh
-                                    else -> AppTheme.status.warningContainer
-                                },
-                                contentColor = when {
-                                    isActive -> AppTheme.status.onSuccessContainer
-                                    uiState.canRunService -> MaterialTheme.colorScheme.onSurfaceVariant
-                                    else -> AppTheme.status.onWarningContainer
-                                },
-                            )
-                        }
+                        ExpressivePillBadge(
+                            text = when {
+                                isActive -> "ACTIVE"
+                                uiState.canRunService -> "PAUSED"
+                                else -> "SETUP"
+                            },
+                            containerColor = when {
+                                isActive -> AppTheme.status.successContainer
+                                uiState.canRunService -> MaterialTheme.colorScheme.surfaceContainerHigh
+                                else -> AppTheme.status.warningContainer
+                            },
+                            contentColor = when {
+                                isActive -> AppTheme.status.onSuccessContainer
+                                uiState.canRunService -> MaterialTheme.colorScheme.onSurfaceVariant
+                                else -> AppTheme.status.onWarningContainer
+                            },
+                            modifier = Modifier.padding(end = AppSpacing.ScreenHorizontal),
+                        )
                     }
                 },
             )
         },
         bottomBar = {
             if (!isSubScreen && !useNavRail) {
-                NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                ) {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
                     MainTab.entries.forEach { tab ->
-                        val icon = tabIcon(tab)
                         NavigationBarItem(
                             selected = uiState.activeTab == tab,
                             onClick = { viewModel.selectTab(tab) },
-                            icon = { Icon(icon, contentDescription = tab.title) },
+                            icon = { Icon(tabIcon(tab), contentDescription = tab.title) },
                             label = {
                                 Text(
                                     text = tab.title,

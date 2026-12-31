@@ -5,10 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -47,10 +45,13 @@ import com.akylas.enforcedoze.ui.components.ExpressivePrimaryActionFooter
 import com.akylas.enforcedoze.ui.components.ExpressiveSectionHeader
 import com.akylas.enforcedoze.ui.components.ExpressiveStatus
 import com.akylas.enforcedoze.ui.components.HeroSceneStyle
+import com.akylas.enforcedoze.ui.components.MetricStatStrip
 import com.akylas.enforcedoze.ui.components.StatusShape
 import com.akylas.enforcedoze.ui.components.connectedItemShape
+import com.akylas.enforcedoze.ui.theme.AppSpacing
 import com.akylas.enforcedoze.ui.theme.AppTheme
 
+/** Standby battery drain summary and recorded Doze session history screen. */
 @Composable
 fun DozeStatsScreen(
     uiState: EnforceDozeUiState,
@@ -67,11 +68,7 @@ fun DozeStatsScreen(
         stats.sessions.groupBy { it.dayHeader }
     }
 
-    val heroMetric = if (selectedTab == 0) {
-        stats.drainPerHourText
-    } else {
-        stats.sessionCount.toString()
-    }
+    val heroMetric = if (selectedTab == 0) stats.drainPerHourText else stats.sessionCount.toString()
     val heroUnit = if (selectedTab == 0) "" else "cycles"
     val heroKicker = if (selectedTab == 0) "Average standby drain" else "Recorded Doze cycles"
     val heroDetail = "${formatDurationShort(stats.totalDozeMs)} total · ${stats.sessionCount} sessions"
@@ -79,8 +76,13 @@ fun DozeStatsScreen(
     AdaptiveContentBox(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(
+                start = AppSpacing.ScreenHorizontal,
+                end = AppSpacing.ScreenHorizontal,
+                top = AppSpacing.ScreenTop,
+                bottom = AppSpacing.ScreenBottom,
+            ),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.ItemGap),
         ) {
             item(key = "stats_hero") {
                 ExpressiveHeroWithFloatingTabs(
@@ -95,31 +97,19 @@ fun DozeStatsScreen(
                     tabs = listOf("Summary", "Sessions"),
                     selectedTab = selectedTab,
                     onSelectTab = { selectedTab = it },
+                    modifier = Modifier.padding(bottom = AppSpacing.HeroToContent - AppSpacing.ItemGap),
                 )
             }
 
             if (selectedTab == 0) {
                 item(key = "metrics_row") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        MetricTile(
-                            label = "Time in Doze",
-                            value = formatDurationShort(stats.totalDozeMs),
-                            modifier = Modifier.weight(1f),
-                        )
-                        MetricTile(
-                            label = "Sessions",
-                            value = stats.sessionCount.toString(),
-                            modifier = Modifier.weight(1f),
-                        )
-                        MetricTile(
-                            label = "Avg Drain",
-                            value = stats.drainPerHourText,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
+                    MetricStatStrip(
+                        stats = listOf(
+                            "Time in Doze" to formatDurationShort(stats.totalDozeMs),
+                            "Sessions" to stats.sessionCount.toString(),
+                            "Avg Drain" to stats.drainPerHourText,
+                        ),
+                    )
                 }
 
                 item(key = "stats_footer") {
@@ -136,12 +126,9 @@ fun DozeStatsScreen(
                 if (stats.sessions.isEmpty()) {
                     item(key = "empty") {
                         ExpressiveCard {
+                            Text("No Doze sessions recorded yet", style = MaterialTheme.typography.titleSmallEmphasized)
                             Text(
-                                text = "No Doze sessions recorded yet",
-                                style = MaterialTheme.typography.titleSmallEmphasized,
-                            )
-                            Text(
-                                text = "Turn on EnforceDoze from Home and lock your screen while unplugged. Your sleep sessions and standby drain per hour will appear here automatically.",
+                                text = "Turn on EnforceDoze from Home and lock your screen while unplugged. Sleep sessions and standby drain will appear here.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -173,10 +160,7 @@ fun DozeStatsScreen(
                 if (stats.sessions.isEmpty()) {
                     item(key = "empty_sessions") {
                         ExpressiveCard {
-                            Text(
-                                text = "No Doze cycles yet",
-                                style = MaterialTheme.typography.titleSmallEmphasized,
-                            )
+                            Text("No Doze cycles yet", style = MaterialTheme.typography.titleSmallEmphasized)
                             Text(
                                 text = "Once your phone enters Deep Doze unplugged, every sleep cycle and maintenance window will be logged here.",
                                 style = MaterialTheme.typography.bodyMedium,
@@ -208,8 +192,6 @@ fun DozeStatsScreen(
                     }
                 }
             }
-
-            item { Spacer(modifier = Modifier.height(14.dp)) }
         }
     }
 
@@ -246,17 +228,17 @@ fun DozeStatsScreen(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text("Reading Battery Stats", style = MaterialTheme.typography.titleLargeEmphasized) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.InlineGap)) {
                     Text(
                         "Green check: Standby drain stayed low during that Doze cycle (roughly 1% per hour or less).",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Text(
-                        "Amber triangle: Higher than expected standby drain — usually caused by a whitelisted app, poor cellular signal, or frequent wakeups.",
+                        "Amber triangle: Higher than expected drain — usually from a whitelisted app, weak signal, or frequent wakeups.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Text(
-                        "Maintenance sessions are brief windows where Android wakes up to sync messages and deferred jobs before returning to sleep.",
+                        "Maintenance sessions are brief windows where Android syncs messages before returning to sleep.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -267,35 +249,6 @@ fun DozeStatsScreen(
                 }
             },
         )
-    }
-}
-
-@Composable
-private fun MetricTile(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = value,
-                style = AppTheme.text.metric,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
     }
 }
 
@@ -318,9 +271,12 @@ private fun SessionRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(
+                    horizontal = AppSpacing.RowPaddingHorizontal,
+                    vertical = AppSpacing.RowPaddingVertical,
+                ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             StatusShape(
                 status = status,

@@ -14,8 +14,8 @@ android {
         applicationId = "com.akylas.enforcedoze"
         minSdk = 24
         targetSdk = 37
-        versionCode = 95
-        versionName = "2.0.0"
+        versionCode = 96
+        versionName = "2.0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
