@@ -1,91 +1,104 @@
 # EnforceDoze
-EnforceDoze is a fork of [ForceDoze](https://github.com/theblixguy/ForceDoze) which is not maintained anymore. Thanks to [@theblixguy](https://github.com/theblixguy) for all his work on this.
 
-EnforceDoze allows you to forcefully enable Doze right after you turn off your screen, and on top of that, it also disables motion sensors so Doze stays active even if your device is not stationary while screen off. Doze will only deactivate periodically to execute maintenance jobs (like getting notifications, etc), otherwise it will remain active as long as your screen is off. This brings a lot more battery savings than standard Doze functionality, because even with screen off and Doze enabled, Doze is still periodically checking for movement, and disabling motion sensing improves battery life further.
+A modernized **Material 3 Expressive** fork of [Akylas/EnforceDoze](https://github.com/Akylas/EnforceDoze) (originally forked from [ForceDoze](https://github.com/theblixguy/ForceDoze)) built with **Jetpack Compose**, **direct Porter SDK** support (no legacy Shizuku), **device-aware safe defaults** (protecting Pixel screen-off fingerprint unlock), **Android 15–18 Private Space detection**, and **Android 17/18 compatibility**.
 
-[<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"
-     alt="Get it on F-Droid"
-     height="80">](https://f-droid.org/packages/com.akylas.enforcedoze/)
-[<img src="https://gitlab.com/IzzyOnDroid/repo/-/raw/master/assets/IzzyOnDroid.png"
-     alt="Get it on IzzyOnDroid"
-     height="80">](https://apt.izzysoft.de/fdroid/index/apk/com.akylas.enforcedoze)
+EnforceDoze puts your phone into Deep Doze shortly after screen-off so apps can't drain battery in your pocket, while still allowing periodic maintenance windows for messages and syncs.
 
-Or download the latest APK from the [Releases Section](https://github.com/farfromrefug/EnforceDoze/releases/latest).
+---
 
-   
-<h2 align="center">Enjoying Enforcedoze?</h2>
-<p align="center">Please consider making a small donation to help fund the project. Developing an application, especially one that is open source and completely free, takes a lot of time and effort.
-<br>
-<br>
-<div align="center">
-<a href="https://github.com/sponsors/farfromrefug">:heart: Sponsor</a>
-</div>
-<hr>
+## Screenshots
 
-## Coverage:
- * LifeHacker: https://lifehacker.com/how-to-squeeze-more-battery-out-of-your-phone-with-andr-1791336715
- 
-# Features
-* Force Doze mode immediately after screen off or after a user specified delay
-* Add/remove apps or packages directly to system Doze whitelist
-* Disable motion sensors to prevent Doze from kicking in during movement
-* Disable Biometrics in doze mode to further improve battery life
-* Tasker support to turn on/off EnforceDoze and modify other features
-* Disable WiFi and mobile data completely during Doze
-* Enable Doze mode on devices where OEM has disabled it
-* No root mode so you can enjoy the core benefits without rooting your device
-* Free, no ads and open source
+*Captured on Google Pixel 10 Pro XL (Android 17 Beta · Material 3 Expressive dark theme with Material You dynamic colors)*
 
-Here is a table of features 
+| Home · Overview | Home · Access | Home · Tools |
+| :---: | :---: | :---: |
+| ![Home Overview](docs/screenshots/01-home-overview.png) | ![Home Access](docs/screenshots/02-home-access.png) | ![Home Tools](docs/screenshots/03-home-tools.png) |
 
-| Feature              | Non Root | Root    |
-|-------------------------------|-------|--------|
-| **Disable Wifi**              | Android  < 29    | ✅      |
-| **Disable Mobile data**             | ❌     | ✅      |
-| **Disable Biometrics**                   | ❌     | Depending on device      |
-| **Disable Sensors**               | Depending on device     | ✅      | 
-| **Disable All sensors**(equivalent to the dev tile)             | ❌     | ✅  |
-| **Ignore disable with hotspot** | ✅ | ✅ |
-| **Whitelist music app**                      | ✅     | ✅      |
+| Settings · Core | Settings · Radios | Battery Stats | Doze Tunables |
+| :---: | :---: | :---: | :---: |
+| ![Settings Core](docs/screenshots/04-settings-core.png) | ![Settings Radios](docs/screenshots/05-settings-radios.png) | ![Battery Stats](docs/screenshots/06-battery-stats.png) | ![Doze Tunables](docs/screenshots/07-doze-tunables.png) |
+
+---
+
+## Download
+
+Get the latest APK from the **[Releases page](https://github.com/zax4r0/EnforceDoze/releases/latest)**.
+
+> **Setup tip:** For full non-root Quick Doze, radio toggles, and Private Space filtering, install [Porter](https://porter.darken.eu/) (works with official and custom Porter builds — EnforceDoze detects Porter by its declared `*.porter.permission.API` permission rather than a hardcoded package name).
+
+---
+
+## What's New in v2.0.0
+
+- **Material 3 Expressive UI/UX (`my-designs`)**
+  - Single-activity Jetpack Compose app using `MaterialExpressiveTheme`, `MotionScheme.expressive()`, downloadable **Roboto Flex** / **Roboto Mono**, Material You dynamic colors, AMOLED pure black dark mode, and live `ANIMATOR_DURATION_SCALE` reduced-motion support.
+  - Illustrated hero cards with overlapping **floating tab capsules**, **connected preference surfaces** (`24dp` outer / `6dp` inner / `3dp` gaps), single-target switch rows with morphing `42dp` icon wells, adaptive `NavigationRail` on wide screens (`>= 720dp`), and a new **12-petal scalloped adaptive launcher icon** with a disjoint `evenOdd` monochrome layer.
+- **Direct Porter SDK Integration (No Legacy Shizuku)**
+  - Removed all `dev.rikka.shizuku` dependencies, `libsuperuser`, `jcenter()`, `material-dialogs`, and `nanotasks`.
+  - Connects directly via `com.github.d4rken-org.porter-api:sdk-extras:0.9.1` and detects any compatible Porter build by permission.
+- **Device-Aware Safe Defaults & Pixel Screen-Off Fingerprint Fix**
+  - Automatically enables **Quick Doze** (`useQuickDoze = true`) on Android 15+ so movement doesn't break Doze *without* calling `dumpsys sensorservice restrict`.
+  - Applies a **30s settle delay** on Pixel (15s on other fingerprint devices), keeps `disableMotionSensors`, `turnOffAllSensorsInDoze`, `turnOffBiometricsInDoze`, `turnOnBatterySaverInDoze`, and `waitForUnlock` **OFF** by default, and always restores sensors/biometrics on `ACTION_SCREEN_ON`.
+  - Auto-selects and auto-grants core permissions (`DUMP`, `WRITE_SECURE_SETTINGS`, `READ_PHONE_STATE`, `POST_NOTIFICATIONS`, Doze whitelist) when Porter or Root connects.
+- **Material Green / Yellow / Red Safety Indicators**
+  - Every toggle, action, delay preset, and Doze tunable is labeled with plain-English explanations and fixed semantic colors: **Green (Safe)**, **Yellow (Caution)**, and **Red (High Risk)**.
+- **Android 15–18 Private Space Detection & Filtering**
+  - Detects `android.os.usertype.profile.PRIVATE` (and restricted Work Profiles) via `dumpsys user`, excludes Private Space apps from Doze lists by default, and exposes a **Private Space filter chip** inside Whitelist and Blocklists when unlocked and shell-accessible.
+- **Android 17 & Android 18 Readiness**
+  - Targets `compileSdk = 37` / `targetSdk = 37` (`minSdk = 24`), lean single-handler `ForceDozeService` with `PROPERTY_SPECIAL_USE_FGS_SUBTYPE`, modern `cmd sensor_privacy` and `cmd power set-mode`, `device_config put device_idle` namespace fix, `FileProvider` + explicit URI grants for log sharing, and predictive back support.
+- **Critical Upstream Fixes**
+  - Fixed stuck Battery Saver/radios when stopped with screen off (#30), Quick Settings tile desync (#37), lockscreen-glance state overwrite under Wait for Unlock (#39), OPPO/Xiaomi ADB grant tip (#50), stuck motion sensors breaking tap-to-wake and auto-brightness (#120), ColorOS 17 `cmd deviceidle whitelist` parsing (#121), plus resolved legacy Shizuku/crash/scaling/log-export issues (#6, #19, #20, #69, #72, #100).
+
+---
+
+## Feature Matrix
+
+| Feature | ADB Only | Porter (Non-Root) | Root (SU) |
+| --- | :---: | :---: | :---: |
+| **Quick Doze (Android 15+, Fingerprint Safe)** | ❌ | ✅ | ✅ |
+| **Custom Doze Tunables (`device_config`)** | ✅ | ✅ | ✅ |
+| **Doze Whitelist Management** | Manual ADB | ✅ | ✅ |
+| **Disable Wi-Fi / Mobile Data / BT / GPS** | ❌ | ✅ | ✅ |
+| **Disable Airplane Mode / Battery Saver** | ❌ | ✅ | ✅ |
+| **App Suspension & Notification Blocklists** | ❌ | ✅ | ✅ |
+| **Private Space Detection & Filter** | ❌ | ✅ (when unlocked) | ✅ |
+| **Hotspot / Music / Charging Smart Exceptions** | ✅ | ✅ | ✅ |
+| **Tasker & Automation Broadcasts** | ✅ | ✅ | ✅ |
+
+---
 
 ## Permissions
 
-* `android.permission.QUERY_ALL_PACKAGES`: needed to select apps to doze
-* `android.permission.ACCESS_NETWORK_STATE`: used to detect hotspot state to not disable wifi/data if hostpot is enabled
-* `android.permission.READ_PHONE_STATE`: to check if mobile data need to be disabled on Doze if configured
-* `android.permission.ACCESS_WIFI_STATE`: to check if WiFi needs to be disabled on Doze if configured
-* `android.permission.CHANGE_WIFI_STATE`: to disable WiFi on Doze if configured
+- `DUMP` & `WRITE_SECURE_SETTINGS` — Read Doze/user state, enable Quick Doze, and write `device_config device_idle` tunables (auto-granted via Porter/Root or one-time ADB).
+- `READ_PHONE_STATE` — Pause Doze radio toggles during active voice calls.
+- `POST_NOTIFICATIONS` — Optional persistent Doze stats and paused-state notifications.
+- `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` — Keep EnforceDoze reliable across wakeups.
+- `QUERY_ALL_PACKAGES` — Populate Whitelist and Blocklist app pickers.
+- `WRITE_SETTINGS` *(optional)* — Only needed for the legacy auto-rotate/brightness workaround.
+- `PACKAGE_USAGE_STATS` *(optional)* — Only needed for foreground-app protection when non-privileged.
+- Notification Listener *(optional)* — Only needed for music playback detection.
 
-[//]: # (# Download )
+---
 
-[//]: # (Play Store link: https://play.google.com/store/apps/details?id=com.akylas.enforcedoze&hl=en)
+## Building from Source
 
-## Android
-### Requirements for compiling source code and running the app:
+### Requirements
+- JDK 17
+- Android SDK Platform 37 (`compileSdk = 37`, `targetSdk = 37`, `minSdk = 24`)
 
-* Android 6.0 (Marshmallow) SDK platform
-* Android smartphone running 6.0 (Marshmallow)
-* Android Studio
-* Root (can work with limited functionality in non-root mode)
+### Commands
+```bash
+./gradlew testDebugUnitTest assembleDebug
+```
 
-# License
+Release builds support external signing via `-PuseExternalSigning` with `RELEASE_KEYSTORE`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEYSTORE_ALIAS`, and `RELEASE_KEY_PASSWORD`.
 
-This code is licensed under GPL v3
+---
 
-### Having issues, suggestions and feedback?
+## License & Credits
 
-You can,
-- [Create an issue here](https://github.com/farfromrefug/EnforceDoze/issues)
+Licensed under **GPL v3**.
 
-### Languages: [<img align="right" src="https://hosted.weblate.org/widgets/enforcedoze/-/287x66-white.png" alt="Übersetzungsstatus" />](https://hosted.weblate.org/engage/enforcedoze/?utm_source=widget)
-
-[<img src="https://hosted.weblate.org/widgets/enforcedoze/-/multi-auto.svg" alt="Übersetzungsstatus" />](https://hosted.weblate.org/engage/enforcedoze/)
-
-The Translations are hosted by [Weblate.org](https://hosted.weblate.org/engage/enforcedoze/).
-
-
-<p align="center">
-  <a href="https://raw.githubusercontent.com/farfromrefug/sponsorkit/main/sponsors.svg">
-	<img src='https://raw.githubusercontent.com/farfromrefug/sponsorkit/main/sponsors.svg'/>
-  </a>
-</p>
+- Upstream: [Akylas/EnforceDoze](https://github.com/Akylas/EnforceDoze) · Original: [theblixguy/ForceDoze](https://github.com/theblixguy/ForceDoze)
+- Direct Porter API SDK: [d4rken-org/porter-api](https://github.com/d4rken-org/porter-api)
+- Design System: [zax4r0/my-designs](https://github.com/zax4r0/my-designs)

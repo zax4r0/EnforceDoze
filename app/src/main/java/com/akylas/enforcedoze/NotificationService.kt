@@ -3,16 +3,14 @@ package com.akylas.enforcedoze
 import android.app.Notification
 import android.app.Service
 import android.content.Intent
+import android.media.session.MediaController
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
+import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
-import androidx.media2.common.SessionPlayer
-import androidx.media2.session.MediaController
-import android.media.session.MediaSession
-import android.support.v4.media.session.MediaSessionCompat
-import androidx.media2.session.SessionCommandGroup
 import java.lang.ref.WeakReference
-import java.util.concurrent.Executors
 
 class NotificationService : NotificationListenerService() {
 
@@ -28,51 +26,33 @@ class NotificationService : NotificationListenerService() {
     private fun getNotifications(): List<StatusBarNotification> {
         return try {
             activeNotifications.sortedBy { it.postTime }
-        } catch (e: SecurityException) {
+        } catch (_: SecurityException) {
             emptyList()
         }
     }
-    fun getPlayingPackageName(callback: (String?) -> (Unit?)) {
+
+    fun getPlayingPackageName(callback: (String?) -> Unit) {
         try {
             val notifications = getNotifications().filter {
-                it.notification.category == Notification.CATEGORY_TRANSPORT || it.notification.category == Notification.CATEGORY_SERVICE
+                it.notification.category == Notification.CATEGORY_TRANSPORT ||
+                    it.notification.category == Notification.CATEGORY_SERVICE
             }
-            val notification = notifications.findLast {
-                it.notification.extras[NotificationCompat.EXTRA_MEDIA_SESSION] as? MediaSession.Token != null
-            }
-            if (notification != null) {
-                val token = notification.notification.extras[NotificationCompat.EXTRA_MEDIA_SESSION] as MediaSession.Token?
-                var mediaController: MediaController? = null
-                val mediaSessionCallback = object : MediaController.ControllerCallback() {
-                    override fun onConnected(
-                        controller: MediaController,
-                        allowedCommands: SessionCommandGroup
-                    ) {
-                        super.onConnected(controller, allowedCommands)
-                        if (controller != mediaController) return
-                        if (controller.playerState == SessionPlayer.PLAYER_STATE_PLAYING) {
-                            callback(notification.packageName)
-                        } else {
-                            callback(null)
-                        }
-                        try {
-                            mediaController?.close()
-                        } catch (_: Exception) {
-                        }
-                    }
-
-                }
-                mediaController = MediaController.Builder(this)
-                    .setSessionCompatToken(MediaSessionCompat.Token.fromToken(token))
-                    .setControllerCallback(
-                        Executors.newSingleThreadExecutor(),
-                        mediaSessionCallback
+            val playing = notifications.lastOrNull { sbn ->
+                val token = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    sbn.notification.extras.getParcelable(
+                        NotificationCompat.EXTRA_MEDIA_SESSION,
+                        MediaSession.Token::class.java,
                     )
-                    .build()
-            } else {
-                callback(null)
+                } else {
+                    @Suppress("DEPRECATION")
+                    sbn.notification.extras.getParcelable(NotificationCompat.EXTRA_MEDIA_SESSION)
+                } ?: return@lastOrNull false
+
+                val controller = MediaController(this, token)
+                controller.playbackState?.state == PlaybackState.STATE_PLAYING
             }
-        } catch (e: SecurityException) {
+            callback(playing?.packageName)
+        } catch (_: SecurityException) {
             callback(null)
         }
     }
@@ -84,8 +64,8 @@ class NotificationService : NotificationListenerService() {
 
     companion object {
         private var instance: WeakReference<NotificationService>? = null
-        @JvmStatic fun getInstance(): NotificationService? {
-            return instance?.get()
-        }
+
+        @JvmStatic
+        fun getInstance(): NotificationService? = instance?.get()
     }
 }

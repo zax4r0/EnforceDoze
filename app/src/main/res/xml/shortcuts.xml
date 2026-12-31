@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:shortcutId="launchSettings"
@@ -5,9 +6,9 @@
         android:enabled="true"
         android:shortcutShortLabel="@string/settings_menu_item">
         <intent
-            android:action="android.intent.action.VIEW"
+            android:action="com.akylas.enforcedoze.OPEN_SETTINGS"
             android:targetPackage="com.akylas.enforcedoze"
-            android:targetClass="com.akylas.enforcedoze.SettingsActivity" />/>
+            android:targetClass="com.akylas.enforcedoze.MainActivity" />
     </shortcut>
     <shortcut
         android:shortcutId="launchBatteryStats"
@@ -15,8 +16,8 @@
         android:enabled="true"
         android:shortcutShortLabel="@string/doze_stats_menu_item">
         <intent
-            android:action="android.intent.action.VIEW"
+            android:action="com.akylas.enforcedoze.OPEN_STATS"
             android:targetPackage="com.akylas.enforcedoze"
-            android:targetClass="com.akylas.enforcedoze.DozeBatteryStatsActivity" />/>
+            android:targetClass="com.akylas.enforcedoze.MainActivity" />
     </shortcut>
 </shortcuts>
