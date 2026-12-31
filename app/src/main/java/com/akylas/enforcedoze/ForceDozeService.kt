@@ -10,6 +10,8 @@ import android.os.Looper
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import androidx.preference.PreferenceManager
+import dev.zax4r0.suite.ipc.SuiteBroadcaster
+import dev.zax4r0.suite.ipc.SuiteContract
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -171,6 +173,7 @@ class ForceDozeService : Service(), ForceDozeReceiver.Callbacks {
         isRunning = false
         log("Stopping ForceDozeService and restoring device state")
         mainHandler.removeCallbacksAndMessages(null)
+        SuiteDozeBridge.cancelExpiryCheck()
         runCatching { unregisterReceiver(localDozeReceiver) }
         tempWakeLock.release()
         restoreMotionSensors()
@@ -220,6 +223,10 @@ class ForceDozeService : Service(), ForceDozeReceiver.Callbacks {
         if (Utils.isScreenOn(context)) {
             log("Screen is on, skipping enterDoze"); return
         }
+        if (SuiteDozeBridge.holdRegistry.hasFlag(SuiteContract.HoldFlags.DOZE)) {
+            log("Suite hold active (${SuiteDozeBridge.describeActiveHolds(SuiteContract.HoldFlags.DOZE)}), skipping enterDoze")
+            return
+        }
         if (getDeviceIdleState() == "IDLE" && lastKnownState == "IDLE") {
             log("Already in IDLE, skipping duplicate enterDoze"); return
         }
@@ -233,6 +240,7 @@ class ForceDozeService : Service(), ForceDozeReceiver.Callbacks {
         if (config.waitForUnlock && dozeSessionActive && radioController.networkStateCaptured) {
             log("Re-entering Doze after lockscreen glance (preserving active session & saved radio state)")
             shellController.applyDoze(config.useQuickDoze)
+            SuiteBroadcaster.emitDozeState(context, SuiteContract.DozeStates.IDLE)
             return
         }
 
@@ -262,7 +270,12 @@ class ForceDozeService : Service(), ForceDozeReceiver.Callbacks {
             mainHandler.removeCallbacks(disableSensorsRunnable)
             mainHandler.postDelayed(disableSensorsRunnable, 2000L)
         }
-        radioController.enterDozeHandleNetwork(context, config)
+        if (SuiteDozeBridge.holdRegistry.hasFlag(SuiteContract.HoldFlags.RADIO_TOGGLES)) {
+            log("Suite RADIO_TOGGLES hold active, skipping radio toggles in enterDoze")
+        } else {
+            radioController.enterDozeHandleNetwork(context, config)
+        }
+        SuiteBroadcaster.emitDozeState(context, SuiteContract.DozeStates.IDLE)
     }
 
     private fun exitDoze(newDeviceIdleState: String) {
@@ -272,6 +285,7 @@ class ForceDozeService : Service(), ForceDozeReceiver.Callbacks {
         currentDozeState = "ACTIVE"
         dozeSessionActive = false
         shellController.leaveDoze()
+        SuiteBroadcaster.emitDozeState(applicationContext, SuiteContract.DozeStates.ACTIVE)
         log("Exited Doze (previous state: $newDeviceIdleState)")
 
         if (!config.disableStats) {
@@ -350,8 +364,10 @@ class ForceDozeService : Service(), ForceDozeReceiver.Callbacks {
     override fun onDeviceIdleModeChanged(context: Context) {
         if (Utils.isScreenOn(context)) return
         val newState = getDeviceIdleState()
+        val previousState = lastKnownState
         lastKnownState = newState
         log("Device idle mode changed -> $newState")
+        if (newState != previousState) SuiteBroadcaster.emitDozeState(context, newState)
         if (newState != "IDLE" && !maintenance) {
             maintenance = true
             if (!config.disableStats) {
@@ -369,7 +385,11 @@ class ForceDozeService : Service(), ForceDozeReceiver.Callbacks {
                     "${System.currentTimeMillis()},${Utils.getBatteryLevel(applicationContext).toFloat()},ENTER_MAINTENANCE"
                 )
             }
-            radioController.enterDozeHandleNetwork(context, config)
+            if (SuiteDozeBridge.holdRegistry.hasFlag(SuiteContract.HoldFlags.RADIO_TOGGLES)) {
+                log("Suite RADIO_TOGGLES hold active, skipping radio toggles on IDLE re-entry")
+            } else {
+                radioController.enterDozeHandleNetwork(context, config)
+            }
         }
     }
 }
