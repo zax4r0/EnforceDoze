@@ -1,5 +1,6 @@
 package com.akylas.enforcedoze
 
+import android.app.AlarmManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -8,6 +9,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.preference.PreferenceManager
 import dev.zax4r0.suite.ipc.SuiteBroadcaster
@@ -66,6 +68,10 @@ class ForceDozeService : Service(), ForceDozeReceiver.Callbacks {
     private var lastKnownState = "ACTIVE"
 
     private val enterDozeRunnable = Runnable { enterDoze(applicationContext) }
+    private val enterDozeAlarmListener = AlarmManager.OnAlarmListener {
+        tempWakeLock.acquire(5_000L)
+        enterDoze(applicationContext)
+    }
     private val disableSensorsRunnable = Runnable {
         shellController.restrictMotionSensorsNow(config.sensorWhitelistPackage)
     }
@@ -172,6 +178,7 @@ class ForceDozeService : Service(), ForceDozeReceiver.Callbacks {
         super.onDestroy()
         isRunning = false
         log("Stopping ForceDozeService and restoring device state")
+        cancelPendingEnterDoze()
         mainHandler.removeCallbacksAndMessages(null)
         SuiteDozeBridge.cancelExpiryCheck()
         runCatching { unregisterReceiver(localDozeReceiver) }
@@ -305,9 +312,17 @@ class ForceDozeService : Service(), ForceDozeReceiver.Callbacks {
     private fun currentBatteryOrZero(): Int =
         if (Utils.isConnectedToCharger(applicationContext)) 0 else Utils.getBatteryLevel(applicationContext)
 
+    private fun cancelPendingEnterDoze() {
+        mainHandler.removeCallbacks(enterDozeRunnable)
+        runCatching {
+            val am = getSystemService(AlarmManager::class.java)
+            am?.cancel(enterDozeAlarmListener)
+        }
+    }
+
     private fun handleScreenOn() {
         log("handleScreenOn (lastKnownState=$lastKnownState)")
-        mainHandler.removeCallbacks(enterDozeRunnable)
+        cancelPendingEnterDoze()
         restoreMotionSensors()
         tempWakeLock.release()
 
@@ -331,7 +346,7 @@ class ForceDozeService : Service(), ForceDozeReceiver.Callbacks {
         log("Screen ON (waitForUnlock=${config.waitForUnlock})")
         // Cancel pending restriction and restore sensors & biometrics immediately so
         // lockscreen fingerprint unlock never gets blocked.
-        mainHandler.removeCallbacks(enterDozeRunnable)
+        cancelPendingEnterDoze()
         restoreMotionSensors()
         if (config.turnOffBiometricsInDoze) radioController.setBiometricsSensorState(true)
         if (config.turnOffAllSensorsInDoze) radioController.setAllSensorsState(true)
@@ -341,13 +356,25 @@ class ForceDozeService : Service(), ForceDozeReceiver.Callbacks {
     override fun onScreenOff(context: Context, lockTimeoutMs: Int) {
         log("Screen OFF")
         val totalWaitMs = ForceDozeTransitionPolicy.screenOffWaitMs(context, config, lockTimeoutMs, ::log) ?: return
-        mainHandler.removeCallbacks(enterDozeRunnable)
+        cancelPendingEnterDoze()
         if (totalWaitMs <= 0L) {
             enterDoze(context)
         } else {
-            log("Waiting ${totalWaitMs}ms before entering Doze (protects screen-off fingerprint/AOD settle)")
-            tempWakeLock.acquire(totalWaitMs + 5_000L)
-            mainHandler.postDelayed(enterDozeRunnable, totalWaitMs)
+            log("Scheduling Doze in ${totalWaitMs}ms via AlarmManager (no wakelock held during wait)")
+            val am = getSystemService(AlarmManager::class.java)
+            if (am != null) {
+                am.setWindow(
+                    AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                    SystemClock.elapsedRealtime() + totalWaitMs,
+                    1_000L,
+                    "enforcedoze:enterDoze",
+                    enterDozeAlarmListener,
+                    mainHandler,
+                )
+            } else {
+                tempWakeLock.acquire(totalWaitMs + 5_000L)
+                mainHandler.postDelayed(enterDozeRunnable, totalWaitMs)
+            }
         }
     }
 
@@ -356,7 +383,7 @@ class ForceDozeService : Service(), ForceDozeReceiver.Callbacks {
         val state = getDeviceIdleState()
         if (state != "ACTIVE" || !Utils.isScreenOn(context)) {
             log("Charger connected, exiting Doze")
-            mainHandler.removeCallbacks(enterDozeRunnable)
+            cancelPendingEnterDoze()
             exitDoze(state)
         }
     }

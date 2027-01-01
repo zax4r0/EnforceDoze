@@ -237,7 +237,7 @@ object PorterController {
         )
         return try {
             withTimeout(timeoutMs) {
-                val res = conn.exec("sh", "-c", command)
+                val res = DirectPorterShell.exec(conn, "sh", "-c", command)
                 ShellCommandResult(
                     exitCode = res.exitCode,
                     stdout = res.output.lines().filter { it.isNotEmpty() },
